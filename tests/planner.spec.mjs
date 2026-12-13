@@ -317,3 +317,23 @@ test('待付分期與待還債務各自計入月統計', async ({page:p}) => {
   await expect(p.locator('summary').filter({hasText:'固定開銷待付'})).toContainText('NT$25');
   await expect(p.locator('summary').filter({hasText:'借還款待還'})).toContainText('NT$50');
 });
+
+test('收入情境只計每日假設乘以剩餘排班天數', async ({page:p}) => {
+  await nav(p,'設定／備份');
+  await p.locator('[name=daily]').fill('100');
+  await p.getByRole('button',{name:'儲存設定'}).click();
+  await nav(p,'排班日曆');
+  await p.locator('[data-day="1"]').click();
+  await field(p,'status').selectOption('done');
+  await field(p,'actual').fill('300');
+  await save(p);
+  for (const day of [2,3]) {
+    await p.locator(`[data-day="${day}"]`).click();
+    await field(p,'status').selectOption('work');
+    await save(p);
+  }
+  const scenario = p.locator('section').filter({has:p.getByRole('heading',{name:'收入情境試算'})});
+  await expect(scenario.getByText('後續每日 NT$100 × 2 天')).toBeVisible();
+  await expect(scenario.getByText('NT$200',{exact:true})).toBeVisible();
+  await expect(p.locator('.metric').filter({hasText:'預計總收入'})).toContainText('NT$500');
+});
