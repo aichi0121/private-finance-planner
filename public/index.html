@@ -37,7 +37,7 @@ dialog input[type=month]{-webkit-appearance:none;appearance:none;max-width:100%;
 .stats-table tbody th:first-child,.stats-table tfoot th:first-child{background:transparent;text-align:left}
 .stats-table tfoot th:first-child{border-bottom-color:#d8e2da}
 }
-</style></head><body><main><div class="top"><div><small>MONTHLY PLANNER · 個人財務管理</small><h1>我的財務排班簿</h1></div><input type="month" id="month" aria-label="月份"></div><nav id="nav"></nav><div id="content"></div><p class="muted">資料儲存在目前瀏覽器。請定期匯出備份；不會自動讀取銀行、記帳 App 或同步其他裝置。</p></main><dialog id="editor"><form id="editform"></form></dialog><input type="file" id="importfile" accept=".json,application/json" hidden><script>
+</style></head><body><main><div class="top"><div><small>MONTHLY PLANNER · 個人財務管理</small><h1>我的財務排班簿</h1></div><input type="month" id="month" aria-label="月份"></div><nav id="nav"></nav><div id="content"></div><p class="muted">登入 Google 後會自動同步雲端帳簿。離線時，修改會保存在目前瀏覽器。</p></main><dialog id="editor"><form id="editform"></form></dialog><input type="file" id="importfile" accept=".json,application/json" hidden><script>
 'use strict';const KEY='finance-planner-v1';const $=s=>document.querySelector(s);const fmt=n=>new Intl.NumberFormat('zh-TW').format(n||0);const money=n=>'NT$'+fmt(n);const num=v=>Number.isFinite(Number(v))?Math.max(0,Number(v)):0;const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const id=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);const datekey=(m,d)=>m+'-'+String(d).padStart(2,'0');const today=()=>{let d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
 const validMonth = value => typeof value === 'string' && /^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(value);
 function copiedBillDate(month, date) {
@@ -254,6 +254,7 @@ async function syncRequest(options = {}) {
 }
 const AUTO_KEY = KEY + '-auto-account';
 const BASE_KEY = KEY + '-sync-base';
+const RECOVERY_KEY = KEY + '-sync-recovery';
 let syncTimer, syncBusy = false, autoStatus = '';
 function syncContent(data) {
   const {selected, months, ...rest} = data;
@@ -267,11 +268,12 @@ function rememberSync(revision, data) {
 }
 function autoEnabled() {
   const owner = tokenEmail(googleToken);
-  return !!owner && localStorage.getItem(AUTO_KEY) === owner;
+  return !!owner && localStorage.getItem(AUTO_KEY) !== 'off:' + owner;
 }
 function showAutoStatus(message) {
   autoStatus = message;
   if ($('#autostatus')) $('#autostatus').textContent = message;
+  if ($('#recovery')) $('#recovery').hidden = !localStorage.getItem(RECOVERY_KEY);
 }
 function scheduleSync(delay = 900) {
   clearTimeout(syncTimer);
@@ -299,12 +301,20 @@ async function autoSync() {
     const clean = known ? local === base.data : local === syncContent(initial());
     if (cloud === local) {
       rememberSync(remote.revision, db);
-    } else if (cloud && clean) {
+    } else if (cloud && (clean || !known || cloud !== base.data)) {
       if (editor.open && !$('#syncauto')) return;
+      if (!clean) {
+        const copies = JSON.parse(localStorage.getItem(RECOVERY_KEY) || '[]');
+        if (!copies.some(copy => copy.snapshot === snapshot)) {
+          copies.push({createdAt:new Date().toISOString(),snapshot});
+          localStorage.setItem(RECOVERY_KEY, JSON.stringify(copies));
+        }
+      }
       const selected = db.selected;
-      db = remote.data;
-      if (Object.hasOwn(db.months, selected) && !known) db.selected = selected;
-      save();
+      const next = remote.data;
+      if (Object.hasOwn(next.months, selected)) next.selected = selected;
+      localStorage.setItem(KEY, JSON.stringify(next));
+      db = next;
       rememberSync(remote.revision, db);
       render();
     } else if (!cloud || (known && cloud === base.data)) {
@@ -313,11 +323,8 @@ async function autoSync() {
         body:JSON.stringify({revision:remote.revision,data:JSON.parse(snapshot)})});
       if (token !== googleToken || !autoEnabled()) return;
       rememberSync(result.revision, JSON.parse(snapshot));
-    } else {
-      showAutoStatus('本機與雲端各有資料，已暫停自動同步。請先匯出本機 JSON，再決定是否載入雲端版本。');
-      return;
     }
-    showAutoStatus('已同步至雲端。');
+    showAutoStatus(localStorage.getItem(RECOVERY_KEY) ? '已顯示雲端帳簿。本機另有同步前的副本，可在這裡匯出。' : '已同步至雲端。');
   } catch (error) {
     showAutoStatus(error instanceof TypeError ? '連線失敗，恢復連線後會再試。' : error.message);
   } finally {
@@ -331,10 +338,11 @@ setInterval(() => { if (!document.hidden) scheduleSync(0); }, 30000);
 function openSync() {
   if (location.protocol === 'file:') { alert('請在網站上使用同步。'); return; }
   const dialog = $('#editor');
-  modal('跨裝置同步', `<p>上傳會將整份排班簿備份存到你的私有雲端空間。載入會取代這部裝置的資料。</p>
+  modal('跨裝置同步', `<p>登入後會自動載入及備份。若這部裝置有尚未同步的修改，切換到雲端版本前會先在本機保留副本。</p>
     <div id="syncaccount"></div>
     <label><input id="syncauto" type="checkbox"> 登入後自動備份與同步</label>
     <p id="autostatus" role="status"></p>
+    <button type="button" id="recovery" hidden>匯出同步前的本機副本</button>
     <p id="syncstatus" role="status"></p>
     <div class="line"><button type="button" id="syncpull">載入雲端版本</button>
     <button type="button" id="syncpush">上傳本機版本</button></div>`, () => false);
@@ -344,13 +352,17 @@ function openSync() {
   const auto = $('#syncauto');
   auto.checked = autoEnabled();
   showAutoStatus(autoStatus);
+  $('#recovery').onclick = () => {
+    const copies = JSON.parse(localStorage.getItem(RECOVERY_KEY) || '[]');
+    copies.forEach(({snapshot}, index) => download(snapshot, '同步前帳簿-' + (index + 1) + '-' + today() + '.json'));
+  };
   auto.onchange = () => {
     if (auto.checked) {
       localStorage.setItem(AUTO_KEY, tokenEmail(googleToken));
       showAutoStatus('正在檢查雲端版本…');
       scheduleSync(0);
     } else {
-      localStorage.removeItem(AUTO_KEY);
+      localStorage.setItem(AUTO_KEY, 'off:' + tokenEmail(googleToken));
       showAutoStatus('自動同步已關閉。');
     }
   };
@@ -450,7 +462,7 @@ function openSync() {
   if (googleToken) { run(refresh); scheduleSync(); }
   else status.textContent = '尚未登入。';
 }
-function download(){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(db,null,2)],{type:'application/json'}));a.download='財務排班備份-'+today()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+function download(snapshot=JSON.stringify(db,null,2),filename='財務排班備份-'+today()+'.json'){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([snapshot],{type:'application/json'}));a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
 function action(k){let x=m();if(k==='close'){$('#editor').close();return}if(k==='balance')modal('更新實際可用餘額',field('所有可動用帳戶＋錢包（含已預留）','balance',x.balance)+field('餘額日期','date',x.balanceDate||today(),'date')+'<p class="muted">請勿包含受限制、不可動用的帳戶。以實際餘額取代舊值，不重扣歷史消費。</p>',v=>{x.balance=num(v.balance);x.balanceDate=v.date});if(k==='addbill')editBill();if(k==='addexp')editExp();if(k==='moze')openMoze();if(k==='sync')openSync();if(k==='export')download();if(k==='import')$('#importfile').click();if(k==='period')modal('設定休紅（排班緩衝）',field('開始日（本月日期）','start',24)+field('天數','length',6)+'<p class="muted">會替換本月原有休紅標記，不會刪除原班表。並非醫療預測。</p>',v=>{let s=+v.start,l=+v.length;if(!Number.isInteger(s)||!Number.isInteger(l)||s<1||s>new Date(+db.selected.slice(0,4),+db.selected.slice(5),0).getDate()||l<1||l>31){alert('請輸入有效日期與天數');return false}Object.values(x.days).forEach(d=>d.red=false);let [y,mo]=db.selected.split('-').map(Number),max=new Date(y,mo,0).getDate();for(let i=0;i<l;i++){let dt=new Date(y,mo-1,s+i),key=dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0'),day=dt.getDate();let target=db.months[key]??(db.months[key]=blank(key));target.days[day]??={status:'rest',note:'',actual:0,expected:0};target.days[day].red=true}});if(k==='copy'){let [y,mo]=db.selected.split('-').map(Number);let txt=Object.entries(x.days).filter(([d,a])=>['work','booked'].includes(a.status)&&!a.red).sort((a,b)=>+a[0]-+b[0]).map(([d])=>`${mo}/${d}（${'日一二三四五六'[new Date(y,mo-1,+d).getDay()]}）：12-20（結束）`).join('\n');modal('複製班表',`<textarea id="copytext" style="width:100%;height:150px;font:inherit">${esc(txt)}</textarea><button type="button" data-act="clipboard">複製文字</button>`,()=>true)}if(k==='clipboard'){let t=$('#copytext');t.select();if(navigator.clipboard&&window.isSecureContext)navigator.clipboard.writeText(t.value).then(()=>alert('已複製')).catch(()=>alert('請手動複製選取文字'));else{try{alert(document.execCommand('copy')?'已複製':'請手動複製')}catch(e){alert('請手動複製')}}}if(k==='newmonth')modal('新增月份',field('月份','month',db.selected,'month')+field('新月份實際餘額','balance',0)+`<label><input type="checkbox" name="copy" checked> 複製房租、手機、分期（未付款）</label>`,v=>{if(!validMonth(v.month))return false;if(db.months[v.month]){alert('此月份已存在，請用頂端切換');return false}let n=blank(v.month);n.balance=num(v.balance);n.daily=x.daily;n.target=x.target;n.buffer=x.buffer;n.ratio=x.ratio;if(v.copy)n.bills=x.bills.filter(b=>/房租|手機|分期/.test(b.name)).map(b=>({...b,id:id(),date:copiedBillDate(v.month,b.date),status:'none'}));db.months[v.month]=n;db.selected=v.month})}
 document.addEventListener('click',e=>{let b=e.target.closest('button');if(!b)return;let d=b.dataset;if(d.tab){tab=d.tab;render()}else if(d.day)dayEdit(+d.day);else if(d.act)action(d.act);else if(d.editbill)editBill(m().bills.find(b=>b.id===d.editbill));else if(d.editexp)editExp(m().expenses.find(b=>b.id===d.editexp));else if(d.delbill&&confirm('確定刪除？不會更動餘額。')){m().bills=m().bills.filter(b=>b.id!==d.delbill);$('#editor').close();update()}else if(d.delexp&&confirm('確定刪除？不會更動餘額。')){m().expenses=m().expenses.filter(b=>b.id!==d.delexp);$('#editor').close();update()}});document.addEventListener('change',e=>{let a=e.target;if(a.id==='statsFrom'||a.id==='statsTo'){if(a.id==='statsFrom')statsFrom=a.value;else statsTo=a.value;render();$('#'+a.id).focus();return}if(a.id==='month'&&!validMonth(a.value)){a.value=db.selected;return}if(a.id==='month'&&a.value){if(!db.months[a.value])db.months[a.value]=blank(a.value);db.selected=a.value;update()}if(a.dataset.bill)pay(m().bills.find(b=>b.id===a.dataset.bill),a.value);if(a.dataset.exp)finishExp(m().expenses.find(b=>b.id===a.dataset.exp))});document.addEventListener('submit',e=>{if(e.target.id==='settingsform'){e.preventDefault();let v=Object.fromEntries(new FormData(e.target));for(let k of ['target','daily','buffer','otherIncome'])m()[k]=num(v[k]);m().ratio=Math.min(100,num(v.ratio));m().note=v.note;for(let k of ['loanTarget','loanSaved','savings'])db[k]=num(v[k]);update()}});$('#importfile').onchange=async e=>{try{let d=JSON.parse(await e.target.files[0].text());if(!validDB(d))throw Error();if(confirm('匯入會取代目前所有資料，確定嗎？')){db=d;update()}}catch(err){alert('無法讀取此備份檔')}e.target.value=''};render();save();scheduleSync(0);
 </script></body></html>

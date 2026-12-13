@@ -179,7 +179,6 @@ test('自動備份、另一裝置載入及保留衝突', async ({page, browser, 
   async function connect(context) {
     await context.addInitScript(({token,owner}) => {
       sessionStorage.setItem('finance-planner-google-token', token);
-      localStorage.setItem('finance-planner-v1-auto-account', owner);
     }, {token,owner});
     await context.route('**/api/sync', async route => {
       const request = route.request();
@@ -211,9 +210,13 @@ test('自動備份、另一裝置載入及保留衝突', async ({page, browser, 
     await change(other,'66');
     await nav(other,'設定／備份');
     await act(other,'sync');
-    await expect(other.locator('#autostatus')).toContainText('已暫停自動同步');
+    await expect(other.locator('#autostatus')).toContainText('已顯示雲端帳簿');
+    const pending = other.waitForEvent('download');
+    await other.locator('#recovery').click();
+    const copy = JSON.parse(await readFile(await (await pending).path(),'utf8'));
+    expect(copy.months[copy.selected].balance).toBe(66);
     await act(other,'close');
-    await balance(other,'66');
+    await balance(other,'65');
     expect(writes).toBe(2);
   } finally { await device.close(); }
 });
