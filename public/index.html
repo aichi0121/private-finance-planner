@@ -102,7 +102,17 @@ function mozeCategories(entries) {
 function spendingBreakdown(month, entries) {
   const manual = db.breakdowns?.[month] || [];
   const overridden = new Set(manual.map(line => line.category));
-  const automatic = [...mozeCategories(entries)].filter(([category]) => !overridden.has(category))
+  const categories = mozeCategories(entries);
+  if (!categories.size) {
+    for (const bill of db.months[month]?.bills || []) {
+      if (bill.status === 'paid' && (/房租|手機|分期/.test(bill.name) || bill.installments)) {
+        categories.set(bill.name, (categories.get(bill.name) || 0) + bill.amount);
+      }
+    }
+    return [...[...categories].filter(([category]) => !overridden.has(category))
+      .map(([category, amount]) => ({category, amount, group:spendingGroups[0]})), ...manual];
+  }
+  const automatic = [...categories].filter(([category]) => !overridden.has(category))
     .map(([category, amount]) => ({
       category, amount,
       group: /^(房租|租金|手機費|通話費|分期)$/.test(category) ? spendingGroups[0] :
@@ -110,7 +120,7 @@ function spendingBreakdown(month, entries) {
     }));
   return [...automatic, ...manual];
 }
-function editBreakdown(month) {
+function editBreakdown(month, category) {
   const entries = (db.moze || []).filter(entry => entry.day.startsWith(month + '-'));
   const categories = mozeCategories(entries);
   modal(esc(month) + ' 支出分類', `<p class="muted">同名手填類別會取代該月 MOZE 類別總額。要拆分類別，可新增多列同名項目，分別填入各組金額。空白列可略過。</p>
@@ -140,6 +150,10 @@ function editBreakdown(month) {
   };
   const manual = db.breakdowns?.[month] || [];
   manual.forEach(add);
+  if (category && !manual.some(line => line.category === category)) {
+    const automatic = spendingBreakdown(month, entries).filter(line => line.category === category);
+    automatic.forEach(add);
+  }
   if (!$('#breakdownrows').children.length) add();
   $('#addbreakdown').onclick = () => add();
 }
@@ -178,16 +192,18 @@ function stats() {
   };
   const breakdowns = months.map(key => {
     const lines = spendingBreakdown(key, imported.get(key) || []);
-    return `<details class="item"><summary>${esc(monthLabel(key))} 支出分類</summary>
+    return `<div class="item"><div class="line"><strong>${esc(monthLabel(key))}</strong>
+      <button data-breakdown="${key}">編輯支出分類</button></div>
+      <details><summary>查看支出分類</summary>
       ${spendingGroups.map(group => {
         const grouped = new Map();
         for (const line of lines.filter(line => line.group === group)) {
           grouped.set(line.category, (grouped.get(line.category) || 0) + line.amount);
         }
         return row(esc(group), money(roundMoney(sum([...grouped.values()], value => value)))) +
-          [...grouped].map(([category, amount]) => row('　' + esc(category), money(roundMoney(amount)))).join('');
+          [...grouped].map(([category, amount]) => row('　' + esc(category), money(roundMoney(amount)) + ` <button data-breakdown="${key}" data-category="${esc(category)}">調整</button>`)).join('');
       }).join('')}
-      <button data-breakdown="${key}">編輯支出分類</button></details>`;
+      </details></div>`;
   }).join('');
   return panel('跨月財務統計', `<div class="formgrid stats-range">
     <label>起始月份<select id="statsFrom">${monthOptions(statsFrom)}</select></label>
@@ -201,7 +217,7 @@ function stats() {
     <thead><tr><th scope="col">月份</th>${labels.map(label => `<th scope="col">${label}</th>`).join('')}</tr></thead>
     <tbody>${body.map(({key,values}) => `<tr><th scope="row">${key}</th>${cells(values)}</tr>`).join('')}</tbody>
     <tfoot><tr><th scope="row">合計</th>${cells(labels.map((_,i) => body.every(row => row.values[i] === null) ? null : sum(body, row => row.values[i] ?? 0)))}</tr></tfoot></table></div>` :
-    '<div class="empty"><b>這段期間沒有月資料</b>換個月份範圍，或先到其他分頁登記資料。</div>')) + panel('支出分類', '<p class="muted">依 MOZE 類別加總，也可手填金額。此處的分類用於查看開銷。</p>' + breakdowns);
+    '<div class="empty"><b>這段期間沒有月資料</b>換個月份範圍，或先到其他分頁登記資料。</div>')) + panel('支出分類', '<p class="muted">有 MOZE 支出時依類別加總。沒有 MOZE 支出時，固定開銷會帶入已付款的房租、手機費和分期。</p>' + breakdowns);
 }
 function render(){$('#month').value=db.selected;$('#nav').innerHTML=tabs.map(([k,t])=>`<button data-tab="${k}" class="${tab===k?'on':''}">${t}</button>`).join('');$('#content').innerHTML=({overview,calendar,bills,expenses,stats,settings}[tab])()}
 function modal(title,html,fn){let f=$('#editform');f.innerHTML=`<h2>${title}</h2>${html}<div class="line" style="margin-top:16px"><button type="button" data-act="close">取消</button><button class="primary" type="submit">儲存</button></div>`;f.onsubmit=e=>{e.preventDefault();let v=Object.fromEntries(new FormData(f));if(fn(v)!==false){$('#editor').close();update()}};$('#editor').showModal()}
@@ -578,5 +594,5 @@ function openSync() {
 }
 function download(snapshot=JSON.stringify(db,null,2),filename='財務排班備份-'+today()+'.json'){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([snapshot],{type:'application/json'}));a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
 function action(k){let x=m();if(k==='close'){$('#editor').close();return}if(k==='balance')modal('更新實際可用餘額',field('所有可動用帳戶＋錢包（含已預留）','balance',x.balance)+field('餘額日期','date',x.balanceDate||today(),'date')+'<p class="muted">請勿包含受限制、不可動用的帳戶。以實際餘額取代舊值，不重扣歷史消費。</p>',v=>{x.balance=num(v.balance);x.balanceDate=v.date});if(k==='addbill')editBill();if(k==='addexp')editExp();if(k==='moze')openMoze();if(k==='sync')openSync();if(k==='export')download();if(k==='import')$('#importfile').click();if(k==='period')modal('設定休紅（排班緩衝）',field('開始日（本月日期）','start',24)+field('天數','length',6)+'<p class="muted">會替換本月原有休紅標記，不會刪除原班表。並非醫療預測。</p>',v=>{let s=+v.start,l=+v.length;if(!Number.isInteger(s)||!Number.isInteger(l)||s<1||s>new Date(+db.selected.slice(0,4),+db.selected.slice(5),0).getDate()||l<1||l>31){alert('請輸入有效日期與天數');return false}Object.values(x.days).forEach(d=>d.red=false);let [y,mo]=db.selected.split('-').map(Number),max=new Date(y,mo,0).getDate();for(let i=0;i<l;i++){let dt=new Date(y,mo-1,s+i),key=dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0'),day=dt.getDate();let target=db.months[key]??(db.months[key]=blank(key));target.days[day]??={status:'rest',note:'',actual:0,expected:0};target.days[day].red=true}});if(k==='copy'){let [y,mo]=db.selected.split('-').map(Number);let txt=Object.entries(x.days).filter(([d,a])=>['work','booked'].includes(a.status)&&!a.red).sort((a,b)=>+a[0]-+b[0]).map(([d])=>`${mo}/${d}（${'日一二三四五六'[new Date(y,mo-1,+d).getDay()]}）：12-20（結束）`).join('\n');modal('複製班表',`<textarea id="copytext" style="width:100%;height:150px;font:inherit">${esc(txt)}</textarea><button type="button" data-act="clipboard">複製文字</button>`,()=>true)}if(k==='clipboard'){let t=$('#copytext');t.select();if(navigator.clipboard&&window.isSecureContext)navigator.clipboard.writeText(t.value).then(()=>alert('已複製')).catch(()=>alert('請手動複製選取文字'));else{try{alert(document.execCommand('copy')?'已複製':'請手動複製')}catch(e){alert('請手動複製')}}}if(k==='newmonth')modal('新增月份',field('月份','month',db.selected,'month')+field('新月份實際餘額','balance',0)+`<label><input type="checkbox" name="copy" checked> 複製房租、手機、分期（未付款）</label>`,v=>{if(!validMonth(v.month))return false;if(db.months[v.month]){alert('此月份已存在，請用頂端切換');return false}let n=blank(v.month);n.balance=num(v.balance);n.daily=x.daily;n.target=x.target;n.buffer=x.buffer;n.ratio=x.ratio;if(v.copy)n.bills=copyFixedBills(x.bills,db.selected,v.month);db.months[v.month]=n;db.selected=v.month})}
-document.addEventListener('click',e=>{let b=e.target.closest('button');if(!b)return;let d=b.dataset;if(d.tab){tab=d.tab;render()}else if(d.breakdown)editBreakdown(d.breakdown);else if(d.day)dayEdit(+d.day);else if(d.act)action(d.act);else if(d.editbill)editBill(m().bills.find(b=>b.id===d.editbill));else if(d.editexp)editExp(m().expenses.find(b=>b.id===d.editexp));else if(d.delbill&&confirm('確定刪除？不會更動餘額。')){m().bills=m().bills.filter(b=>b.id!==d.delbill);$('#editor').close();update()}else if(d.delexp&&confirm('確定刪除？不會更動餘額。')){m().expenses=m().expenses.filter(b=>b.id!==d.delexp);$('#editor').close();update()}});document.addEventListener('change',e=>{let a=e.target;if(['statsFrom','statsTo','statsSpending'].includes(a.id)){if(a.id==='statsFrom')statsFrom=a.value;else if(a.id==='statsTo')statsTo=a.value;else statsSpending=a.value;render();$('#'+a.id).focus();return}if(a.id==='month'&&!validMonth(a.value)){a.value=db.selected;return}if(a.id==='month'&&a.value){if(!db.months[a.value])db.months[a.value]=blank(a.value);db.selected=a.value;update()}if(a.dataset.bill)pay(m().bills.find(b=>b.id===a.dataset.bill),a.value);if(a.dataset.exp)finishExp(m().expenses.find(b=>b.id===a.dataset.exp))});document.addEventListener('submit',e=>{if(e.target.id==='settingsform'){e.preventDefault();let v=Object.fromEntries(new FormData(e.target));for(let k of ['target','daily','buffer','otherIncome'])m()[k]=num(v[k]);m().ratio=Math.min(100,num(v.ratio));m().note=v.note;for(let k of ['loanTarget','loanSaved','savings'])db[k]=num(v[k]);update()}});$('#importfile').onchange=async e=>{try{let d=JSON.parse(await e.target.files[0].text());if(!validDB(d))throw Error();if(confirm('匯入會取代目前所有資料，確定嗎？')){db=d;update()}}catch(err){alert('無法讀取此備份檔')}e.target.value=''};render();save();scheduleSync(0);
+document.addEventListener('click',e=>{let b=e.target.closest('button');if(!b)return;let d=b.dataset;if(d.tab){tab=d.tab;render()}else if(d.breakdown)editBreakdown(d.breakdown,d.category);else if(d.day)dayEdit(+d.day);else if(d.act)action(d.act);else if(d.editbill)editBill(m().bills.find(b=>b.id===d.editbill));else if(d.editexp)editExp(m().expenses.find(b=>b.id===d.editexp));else if(d.delbill&&confirm('確定刪除？不會更動餘額。')){m().bills=m().bills.filter(b=>b.id!==d.delbill);$('#editor').close();update()}else if(d.delexp&&confirm('確定刪除？不會更動餘額。')){m().expenses=m().expenses.filter(b=>b.id!==d.delexp);$('#editor').close();update()}});document.addEventListener('change',e=>{let a=e.target;if(['statsFrom','statsTo','statsSpending'].includes(a.id)){if(a.id==='statsFrom')statsFrom=a.value;else if(a.id==='statsTo')statsTo=a.value;else statsSpending=a.value;render();$('#'+a.id).focus();return}if(a.id==='month'&&!validMonth(a.value)){a.value=db.selected;return}if(a.id==='month'&&a.value){if(!db.months[a.value])db.months[a.value]=blank(a.value);db.selected=a.value;update()}if(a.dataset.bill)pay(m().bills.find(b=>b.id===a.dataset.bill),a.value);if(a.dataset.exp)finishExp(m().expenses.find(b=>b.id===a.dataset.exp))});document.addEventListener('submit',e=>{if(e.target.id==='settingsform'){e.preventDefault();let v=Object.fromEntries(new FormData(e.target));for(let k of ['target','daily','buffer','otherIncome'])m()[k]=num(v[k]);m().ratio=Math.min(100,num(v.ratio));m().note=v.note;for(let k of ['loanTarget','loanSaved','savings'])db[k]=num(v[k]);update()}});$('#importfile').onchange=async e=>{try{let d=JSON.parse(await e.target.files[0].text());if(!validDB(d))throw Error();if(confirm('匯入會取代目前所有資料，確定嗎？')){db=d;update()}}catch(err){alert('無法讀取此備份檔')}e.target.value=''};render();save();scheduleSync(0);
 </script></body></html>

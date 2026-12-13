@@ -264,7 +264,7 @@ test('MOZE 主類別可加總，手填拆分取代同名類別且重載保留', 
   await nav(p,'跨月統計');
   await p.locator('details summary').click();
   await expect(p.locator('details .item').filter({hasText:'購物'})).toContainText('NT$40');
-  await p.locator('[data-breakdown]').click();
+  await p.getByRole('button',{name:'編輯支出分類',exact:true}).click();
   let lines = p.locator('#breakdownrows > div');
   await lines.nth(0).locator('input[type=text]').fill('購物');
   await lines.nth(0).locator('select').selectOption('固定開銷（含分期）');
@@ -283,4 +283,23 @@ test('MOZE 主類別可加總，手填拆分取代同名類別且重載保留', 
   await expect(p.locator('details .item').filter({hasText:'固定開銷'})).toContainText('NT$15');
   await expect(p.locator('details .item').filter({hasText:'其他開銷'})).toContainText('NT$25');
   await expect(p.locator('details .item').filter({hasText:'借還款待還'})).toContainText('NT$60');
+});
+
+test('無 MOZE 支出時自動帶入固定已付款，分類可直接調整', async ({page:p}) => {
+  await nav(p,'帳單清單');
+  await act(p,'addbill');
+  await field(p,'name').fill('測試房租');
+  await field(p,'amount').fill('50');
+  await field(p,'status').selectOption('paid');
+  await save(p);
+  await nav(p,'跨月統計');
+  await expect(p.getByRole('button',{name:'編輯支出分類',exact:true})).toBeVisible();
+  await p.locator('details summary').click();
+  await expect(p.locator('details .item').filter({hasText:'固定開銷'})).toContainText('NT$50');
+  await p.getByRole('button',{name:'調整',exact:true}).click();
+  await expect(p.locator('#breakdownrows input[type=number]')).toHaveValue('50');
+  await p.locator('#breakdownrows select').selectOption('其他開銷');
+  await save(p);
+  await p.locator('details summary').click();
+  await expect(p.locator('details .item').filter({hasText:'其他開銷'})).toContainText('NT$50');
 });
