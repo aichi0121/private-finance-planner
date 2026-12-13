@@ -165,7 +165,7 @@ test('跨月統計分開計算手動帳與 MOZE，並依月份篩選', async ({ 
     ['NT$0','NT$0','NT$0','NT$0','NT$0','NT$0','NT$24','NT$10','NT$0']);
   expect(await numbers(p.locator('tfoot tr'))).toEqual(
     ['NT$0','NT$40','NT$0','NT$0','NT$0','NT$0','NT$24','NT$10','NT$5']);
-  await p.locator('#statsFrom').fill('2032-01');
+  await p.locator('#statsFrom').selectOption('2032-01');
   await expect(p.getByRole('row').filter({hasText:'2031-12'})).toHaveCount(0);
   await expect(p.locator('tfoot')).toContainText('NT$40');
   await expect(p.locator('tfoot')).not.toContainText('NT$24');

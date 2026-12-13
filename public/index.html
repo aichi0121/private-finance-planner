@@ -15,14 +15,15 @@
 .addbtn{margin-top:16px;padding:12px 24px;font-size:15px}
 .exp-note{margin-top:12px}
 .stats-range label{min-width:0}
-.stats-range input{display:block;width:100%;max-width:220px;min-width:0;margin-top:4px}
+.stats-range select{display:block;width:100%;max-width:220px;min-width:0;margin-top:4px}
+dialog input[type=month]{-webkit-appearance:none;appearance:none;max-width:100%;text-align:left}
 .stats-table td.zero{color:#a7b3ab;font-weight:400}
 @media(max-width:699px){
 .addbtn{width:100%}
 .exp-item{gap:8px;padding:12px 0}
-.stats-range{grid-template-columns:1fr;gap:10px}
+.stats-range{grid-template-columns:1fr 1fr;gap:10px}
 .stats-range label{display:block;min-width:0}
-.stats-range input{display:block;width:100%;max-width:100%;min-width:0;box-sizing:border-box;padding:10px 8px;font-size:14px;text-align:left}
+.stats-range select{display:block;width:100%;max-width:100%;min-width:0;box-sizing:border-box;padding:10px 8px;font-size:14px}
 .scrollhint{display:none}
 .tablewrap{overflow:visible;border:0;border-radius:0;margin-top:12px}
 .stats-table{display:block;min-width:0;white-space:normal}
@@ -86,9 +87,16 @@ function stats() {
     return {key, values: [...values,mozeTotal('income'),mozeTotal('expense')-mozeTotal('refund'),pending]};
   });
   const cells = values => values.map((value,i) => `<td data-label="${labels[i]}" class="${roundMoney(value)?'':'zero'}">${money(roundMoney(value))}</td>`).join('');
+  const allMonths = [...new Set([...Object.keys(db.months), ...imported.keys()])].sort();
+  const monthLabel = key => { const [y, mo] = key.split('-'); return `${y}年${+mo}月`; };
+  const monthOptions = selected => {
+    const keys = selected && !allMonths.includes(selected) ? [...allMonths, selected].sort() : allMonths;
+    return `<option value="" ${selected ? '' : 'selected'}>不限</option>` +
+      keys.map(key => `<option value="${key}" ${key === selected ? 'selected' : ''}>${monthLabel(key)}</option>`).join('');
+  };
   return panel('跨月財務統計', `<div class="formgrid stats-range">
-    <label>起始月份<input id="statsFrom" type="month" value="${esc(statsFrom)}"></label>
-    <label>結束月份<input id="statsTo" type="month" value="${esc(statsTo)}"></label>
+    <label>起始月份<select id="statsFrom">${monthOptions(statsFrom)}</select></label>
+    <label>結束月份<select id="statsTo">${monthOptions(statsTo)}</select></label>
   </div><p class="muted">排班簿與 MOZE 各自小計。MOZE 轉帳排除於收支，退款抵減支出。</p>` +
   (body.length ? `<div class="tablewrap"><table class="stats-table">
     <thead><tr><th scope="col">月份</th>${labels.map(label => `<th scope="col">${label}</th>`).join('')}</tr></thead>
