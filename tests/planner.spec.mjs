@@ -253,3 +253,34 @@ test('帳單總計包含已付與未付，分期複製至次月後遞增', async
   await nav(p,'帳單清單');
   await expect(p.getByText('測試分期')).toHaveCount(0);
 });
+
+test('MOZE 主類別可加總，手填拆分取代同名類別且重載保留', async ({page:p}) => {
+  await nav(p,'設定／備份');
+  await act(p,'moze');
+  const csv = '日期,記錄類型,金額,主類別,子類別\n2032/01/01,支出,-30,購物,用品\n2032/01/01,支出,-10,購物,配件\n';
+  await p.locator('#mozefile').setInputFiles({name:'fixture.csv',mimeType:'text/csv',buffer:Buffer.from(csv)});
+  await expect(p.locator('#mozepreview')).toContainText('可匯入 2 筆');
+  await save(p);
+  await nav(p,'跨月統計');
+  await p.locator('details summary').click();
+  await expect(p.locator('details .item').filter({hasText:'購物'})).toContainText('NT$40');
+  await p.locator('[data-breakdown]').click();
+  let lines = p.locator('#breakdownrows > div');
+  await lines.nth(0).locator('input[type=text]').fill('購物');
+  await lines.nth(0).locator('select').selectOption('固定開銷（含分期）');
+  await lines.nth(0).locator('input[type=number]').fill('15');
+  await p.locator('#addbreakdown').click();
+  await lines.nth(1).locator('input[type=text]').fill('購物');
+  await lines.nth(1).locator('input[type=number]').fill('25');
+  await p.locator('#addbreakdown').click();
+  await lines.nth(2).locator('input[type=text]').fill('測試債務');
+  await lines.nth(2).locator('select').selectOption('借還款待還');
+  await lines.nth(2).locator('input[type=number]').fill('60');
+  await save(p);
+  await p.reload();
+  await nav(p,'跨月統計');
+  await p.locator('details summary').click();
+  await expect(p.locator('details .item').filter({hasText:'固定開銷'})).toContainText('NT$15');
+  await expect(p.locator('details .item').filter({hasText:'其他開銷'})).toContainText('NT$25');
+  await expect(p.locator('details .item').filter({hasText:'借還款待還'})).toContainText('NT$60');
+});
