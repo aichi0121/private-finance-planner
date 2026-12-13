@@ -220,3 +220,34 @@ test('自動備份、另一裝置載入及保留衝突', async ({page, browser, 
     expect(writes).toBe(2);
   } finally { await device.close(); }
 });
+
+test('帳單總計包含已付與未付，分期複製至次月後遞增', async ({page:p}) => {
+  await nav(p,'帳單清單');
+  await act(p,'addbill');
+  await field(p,'name').fill('測試分期');
+  await field(p,'amount').fill('25');
+  await field(p,'installment').fill('2');
+  await field(p,'installments').fill('3');
+  await save(p);
+  await act(p,'addbill');
+  await field(p,'name').fill('測試已付');
+  await field(p,'amount').fill('15');
+  await field(p,'status').selectOption('paid');
+  await save(p);
+  await expect(p.locator('.metric').filter({hasText:'本月帳單總計'})).toContainText('NT$40');
+  await p.reload();
+  await nav(p,'帳單清單');
+  await expect(p.getByText(/第 2／3 期/)).toBeVisible();
+  await nav(p,'設定／備份');
+  await act(p,'newmonth');
+  await field(p,'month').fill('2032-02');
+  await save(p);
+  await nav(p,'帳單清單');
+  await expect(p.getByText(/第 3／3 期/)).toBeVisible();
+  await nav(p,'設定／備份');
+  await act(p,'newmonth');
+  await field(p,'month').fill('2032-03');
+  await save(p);
+  await nav(p,'帳單清單');
+  await expect(p.getByText('測試分期')).toHaveCount(0);
+});
