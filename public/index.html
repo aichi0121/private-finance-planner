@@ -20,8 +20,9 @@
 @media(max-width:699px){
 .addbtn{width:100%}
 .exp-item{gap:8px;padding:12px 0}
-.stats-range{gap:8px}
-.stats-range input{padding:10px 8px;font-size:14px;max-width:100%}
+.stats-range{grid-template-columns:1fr;gap:10px}
+.stats-range label{display:block;min-width:0}
+.stats-range input{display:block;width:100%;max-width:100%;min-width:0;box-sizing:border-box;padding:10px 8px;font-size:14px;text-align:left}
 .scrollhint{display:none}
 .tablewrap{overflow:visible;border:0;border-radius:0;margin-top:12px}
 .stats-table{display:block;min-width:0;white-space:normal}
@@ -32,6 +33,7 @@
 .stats-table td{display:block;padding:0;text-align:left;font-weight:650;font-size:15px;overflow-wrap:anywhere}
 .stats-table td::before{content:attr(data-label);display:block;font-weight:400;font-size:12px;color:#64736f;margin-bottom:2px}
 .stats-table tfoot tr{background:#f0f5f1;border-color:#cfdcd2;margin-bottom:0}
+.stats-table tbody th:first-child,.stats-table tfoot th:first-child{background:transparent;text-align:left}
 .stats-table tfoot th:first-child{border-bottom-color:#d8e2da}
 }
 </style></head><body><main><div class="top"><div><small>MONTHLY PLANNER · 個人財務管理</small><h1>我的財務排班簿</h1></div><input type="month" id="month" aria-label="月份"></div><nav id="nav"></nav><div id="content"></div><p class="muted">資料儲存在目前瀏覽器。請定期匯出備份；不會自動讀取銀行、記帳 App 或同步其他裝置。</p></main><dialog id="editor"><form id="editform"></form></dialog><input type="file" id="importfile" accept=".json,application/json" hidden><script>
