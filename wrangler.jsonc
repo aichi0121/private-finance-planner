@@ -3,7 +3,7 @@
   "main": "worker.mjs",
   "compatibility_date": "2026-12-01",
   "rules": [{"type": "Text", "globs": ["**/*.html"], "fallthrough": true}],
-  "workers_dev": false,
+  "workers_dev": true,
   "preview_urls": false,
   "d1_databases": [{
     "binding": "DB",
