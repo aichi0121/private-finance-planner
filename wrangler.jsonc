@@ -5,6 +5,10 @@
   "rules": [{"type": "Text", "globs": ["**/*.html"], "fallthrough": true}],
   "workers_dev": true,
   "preview_urls": false,
+  "vars": {
+    "GOOGLE_CLIENT_ID": "361234231208-e6so2g6q3k77pp19kcb3pqjc41osv3e3.apps.googleusercontent.com",
+    "ALLOWED_EMAIL": "aichi0121@gmail.com"
+  },
   "d1_databases": [{
     "binding": "DB",
     "database_name": "private-finance-planner",

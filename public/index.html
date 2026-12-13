@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#f5f4ef"><title>我的財務排班簿</title><style>
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#f5f4ef"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://accounts.google.com; style-src 'unsafe-inline' https://accounts.google.com; img-src 'self' data: https://lh3.googleusercontent.com; frame-src https://accounts.google.com; connect-src 'self' https://accounts.google.com https://private-finance-planner.aichi0121-courses.workers.dev; base-uri 'none'; form-action 'none'"><title>我的財務排班簿</title><script src="https://accounts.google.com/gsi/client" async defer></script><style>
 *{box-sizing:border-box}body{margin:0;background:#f5f4ef;color:#243a36;font:15px/1.5 -apple-system,BlinkMacSystemFont,"Noto Sans TC",sans-serif}main{max-width:1000px;margin:auto;padding:20px 14px 60px}h1{font-size:26px;margin:0}h2{font-size:19px;margin:0 0 14px}p{margin:6px 0}.muted,small{color:#64736f;font-size:12px}.top,.line{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.panel{background:white;border:1px solid #e4e7e1;border-radius:18px;padding:16px;margin:12px 0;box-shadow:0 3px 12px #19362b06}.metrics{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.metric{background:#f0f5f1;border-radius:12px;padding:12px;min-width:0}.metric b{display:block;font-size:24px;letter-spacing:-.7px}.metric small{display:block}button,input,select{font:inherit;border:1px solid #d4ded8;border-radius:9px;background:white;color:inherit;padding:9px;min-width:0}button{cursor:pointer}button.primary{background:#28594b;color:white;border-color:#28594b}button.danger{color:#a33}input[type=number]{width:110px}input[type=month]{max-width:160px}label{display:block;font-size:13px;color:#566861}nav{display:flex;gap:6px;overflow:auto;position:sticky;top:0;background:#f5f4ef;padding:8px 0;z-index:3}nav button{white-space:nowrap;flex:0 0 auto}nav button.on{background:#28594b;color:white}.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}.dow{text-align:center;color:#64736f;font-size:12px}.day{min-height:76px;padding:5px 2px;border:0;border-radius:9px;background:#f4f5f2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;overflow:hidden}.day b{font-size:16px}.day span{font-size:10px;line-height:1.3;text-align:center;overflow-wrap:anywhere}.day.work{background:#dcebe1;color:#275d46}.day.done{background:#28594b;color:white}.day.red{background:#f4dce5;color:#993c61}.day.event{background:#f4e7d0;color:#88601e}.day.booked{background:#c9e9e8;color:#155b5c}.day.today{outline:2px solid #28594b;outline-offset:-2px}.tag{display:inline-block;padding:2px 7px;border-radius:6px;background:#edf1ec;font-size:12px}.item{padding:10px 0;border-bottom:1px solid #edf0eb}.item:last-child{border-bottom:0}.item .title{font-weight:650}.item select{font-size:12px;padding:6px}.item input{font-size:13px;padding:6px}.bar{height:8px;background:#e6ebe5;border-radius:10px;overflow:hidden;margin:10px 0}.bar i{display:block;height:100%;background:#43836a}.negative{color:#ad4a50}.positive{color:#287054}.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.formgrid input,.formgrid select{width:100%}.hidden{display:none!important}dialog{border:0;border-radius:18px;padding:20px;width:min(94vw,460px);color:#243a36;box-shadow:0 20px 80px #0004}dialog::backdrop{background:#152b2870}.notice{background:#f9f3e6;border-radius:10px;padding:10px;color:#80602a;font-size:13px}.section{display:none}.section.active{display:block}a{color:inherit} .tablewrap{overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid #e4e7e1;border-radius:12px}.stats-table{white-space:nowrap;width:100%;min-width:720px;font-size:14px;border-collapse:collapse;font-variant-numeric:tabular-nums}.stats-table th,.stats-table td{padding:8px 6px;text-align:right}.stats-table thead th{background:#f0f5f1;color:#3d554d;font-size:13px}.stats-table th:first-child{position:sticky;left:0;background:#f0f5f1;text-align:left;z-index:1}.stats-table tbody th:first-child,.stats-table tfoot th:first-child{background:white}.stats-table tbody tr{border-top:1px solid #edf0eb}.stats-table tfoot tr{border-top:2px solid #dfe6df;font-weight:650}.scrollhint{display:none}@media(min-width:700px){.metrics{grid-template-columns:repeat(4,1fr)}.day{min-height:95px}.day span{font-size:12px}.split{display:grid;grid-template-columns:1fr 1fr;gap:12px}.split .panel{margin:0}}@media(max-width:380px){.metric b{font-size:20px}.day{min-height:67px}.day span{font-size:9px}}@media(max-width:699px){main{padding:16px 12px 48px}h1{font-size:24px}.panel{padding:14px;border-radius:16px}nav{flex-wrap:wrap;overflow:visible}nav button{flex:1 1 30%;padding:10px 4px}.metric b{font-size:22px}.scrollhint{display:block}dialog{padding:16px}.line>button{flex:1 1 auto}input[type=month]{max-width:100%}}
 
 .formgrid>*{min-width:0}input[type=month]{min-width:0}
@@ -225,30 +225,93 @@ function openMoze() {
 }
 
 const SYNC_REVISION = KEY + '-sync-revision';
-async function syncRequest(options) {
-  const response = await fetch('/api/sync', {cache:'no-store', redirect:'error', ...options});
+const GOOGLE_CLIENT_ID = '361234231208-e6so2g6q3k77pp19kcb3pqjc41osv3e3.apps.googleusercontent.com';
+const SYNC_API = ['localhost','127.0.0.1'].includes(location.hostname)
+  ? '/api/sync'
+  : 'https://private-finance-planner.aichi0121-courses.workers.dev/api/sync';
+const TOKEN_KEY = 'finance-planner-google-token';
+let googleToken = sessionStorage.getItem(TOKEN_KEY) || '';
+const tokenEmail = token => {
+  try {
+    const payload = token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/');
+    const claims = JSON.parse(decodeURIComponent(escape(atob(payload))));
+    if (claims.exp && claims.exp * 1000 <= Date.now()) return '';
+    return claims.email || '';
+  } catch { return ''; }
+};
+if (googleToken && !tokenEmail(googleToken)) { googleToken = ''; sessionStorage.removeItem(TOKEN_KEY); }
+async function syncRequest(options = {}) {
+  const response = await fetch(SYNC_API, {cache:'no-store', redirect:'error', ...options,
+    headers:{...(options.headers || {}), Authorization:'Bearer ' + googleToken}});
+  if (response.status === 401) {
+    googleToken = ''; sessionStorage.removeItem(TOKEN_KEY);
+    throw Error('登入已過期或未授權，請重新用 Google 登入。');
+  }
   if (response.status === 409) throw Error('雲端已有新版本。請先匯出本機備份，再載入雲端版本。');
   if (response.status === 413) throw Error('同步資料超過 1 MB，請匯出 JSON 備份。');
   if (!response.ok) throw Error('同步服務暫時無法使用，請確認登入狀態。');
   return response.json();
 }
 function openSync() {
-  if (location.protocol === 'file:') { alert('請在已登入的網站使用同步。'); return; }
+  if (location.protocol === 'file:') { alert('請在網站上使用同步。'); return; }
   const dialog = $('#editor');
   modal('跨裝置同步', `<p>上傳會將整份排班簿備份存到你的私有雲端空間。載入會取代這部裝置的資料。</p>
+    <div id="syncaccount"></div>
     <p id="syncstatus" role="status"></p>
     <div class="line"><button type="button" id="syncpull">載入雲端版本</button>
     <button type="button" id="syncpush">上傳本機版本</button></div>`, () => false);
   $('#editor [type=submit]').remove();
-  const status = $('#syncstatus'), pull = $('#syncpull'), push = $('#syncpush');
+  const status = $('#syncstatus'), pull = $('#syncpull'), push = $('#syncpush'), account = $('#syncaccount');
   const controls = [pull,push];
   let remote;
+  const setControls = () => {
+    const signedIn = !!googleToken;
+    pull.disabled = !signedIn || !remote?.data;
+    push.disabled = !signedIn || !remote;
+  };
+  const renderAccount = () => {
+    if (googleToken) {
+      account.innerHTML = `<p class="muted">已用 Google 登入：${esc(tokenEmail(googleToken))} <button type="button" id="syncsignout">登出</button></p>`;
+      $('#syncsignout').onclick = () => {
+        googleToken = ''; sessionStorage.removeItem(TOKEN_KEY); remote = undefined;
+        status.textContent = '已登出。同步需要先用 Google 登入。';
+        renderAccount(); setControls();
+      };
+      return;
+    }
+    account.innerHTML = '<p class="muted">同步需要先用 Google 登入（只有你本人的帳號可以存取雲端備份）。</p><div id="googlebtn"></div>';
+    const renderButton = () => {
+      if (!window.google?.accounts?.id || !$('#googlebtn')) return false;
+      google.accounts.id.initialize({client_id: GOOGLE_CLIENT_ID, callback: response => {
+        googleToken = response.credential || '';
+        if (googleToken) sessionStorage.setItem(TOKEN_KEY, googleToken);
+        renderAccount(); setControls();
+        if (googleToken) run(refresh);
+      }});
+      google.accounts.id.renderButton($('#googlebtn'), {theme:'outline', size:'large', text:'signin_with', locale:'zh-TW'});
+      return true;
+    };
+    if (!renderButton()) {
+      let tries = 0;
+      const timer = setInterval(() => {
+        if (renderButton() || !dialog.open) { clearInterval(timer); return; }
+        if (++tries > 40) {
+          clearInterval(timer);
+          const slot = $('#googlebtn');
+          if (slot) slot.innerHTML = '<p class="muted">Google 登入按鈕載入失敗，請檢查網路後關閉再重新開啟同步。</p>';
+        }
+      }, 250);
+    }
+  };
   const run = async operation => {
     controls.forEach(button => button.disabled = true);
     status.textContent = '同步中…';
     try { await operation(); }
-    catch (error) { status.textContent = error instanceof TypeError ? '連線失敗，請確認登入狀態。' : error.message; }
-    finally { pull.disabled = !remote?.data; push.disabled = !remote; }
+    catch (error) {
+      status.textContent = error instanceof TypeError ? '連線失敗，請確認網路與登入狀態。' : error.message;
+      if (!googleToken) renderAccount();
+    }
+    finally { setControls(); }
   };
   const remember = revision => localStorage.setItem(SYNC_REVISION, String(revision));
   const refresh = async () => {
@@ -288,7 +351,10 @@ function openSync() {
     remote = {revision:result.revision, data:JSON.parse(snapshot)};
     status.textContent = '已上傳雲端版本 ' + result.revision;
   });
-  run(refresh);
+  renderAccount();
+  setControls();
+  if (googleToken) run(refresh);
+  else status.textContent = '尚未登入。';
 }
 function download(){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(db,null,2)],{type:'application/json'}));a.download='財務排班備份-'+today()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
 function action(k){let x=m();if(k==='close'){$('#editor').close();return}if(k==='balance')modal('更新實際可用餘額',field('所有可動用帳戶＋錢包（含已預留）','balance',x.balance)+field('餘額日期','date',x.balanceDate||today(),'date')+'<p class="muted">請勿包含受限制、不可動用的帳戶。以實際餘額取代舊值，不重扣歷史消費。</p>',v=>{x.balance=num(v.balance);x.balanceDate=v.date});if(k==='addbill')editBill();if(k==='addexp')editExp();if(k==='moze')openMoze();if(k==='sync')openSync();if(k==='export')download();if(k==='import')$('#importfile').click();if(k==='period')modal('設定休紅（排班緩衝）',field('開始日（本月日期）','start',24)+field('天數','length',6)+'<p class="muted">會替換本月原有休紅標記，不會刪除原班表。並非醫療預測。</p>',v=>{let s=+v.start,l=+v.length;if(!Number.isInteger(s)||!Number.isInteger(l)||s<1||s>new Date(+db.selected.slice(0,4),+db.selected.slice(5),0).getDate()||l<1||l>31){alert('請輸入有效日期與天數');return false}Object.values(x.days).forEach(d=>d.red=false);let [y,mo]=db.selected.split('-').map(Number),max=new Date(y,mo,0).getDate();for(let i=0;i<l;i++){let dt=new Date(y,mo-1,s+i),key=dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0'),day=dt.getDate();let target=db.months[key]??(db.months[key]=blank(key));target.days[day]??={status:'rest',note:'',actual:0,expected:0};target.days[day].red=true}});if(k==='copy'){let [y,mo]=db.selected.split('-').map(Number);let txt=Object.entries(x.days).filter(([d,a])=>['work','booked'].includes(a.status)&&!a.red).sort((a,b)=>+a[0]-+b[0]).map(([d])=>`${mo}/${d}（${'日一二三四五六'[new Date(y,mo-1,+d).getDay()]}）：12-20（結束）`).join('\n');modal('複製班表',`<textarea id="copytext" style="width:100%;height:150px;font:inherit">${esc(txt)}</textarea><button type="button" data-act="clipboard">複製文字</button>`,()=>true)}if(k==='clipboard'){let t=$('#copytext');t.select();if(navigator.clipboard&&window.isSecureContext)navigator.clipboard.writeText(t.value).then(()=>alert('已複製')).catch(()=>alert('請手動複製選取文字'));else{try{alert(document.execCommand('copy')?'已複製':'請手動複製')}catch(e){alert('請手動複製')}}}if(k==='newmonth')modal('新增月份',field('月份','month',db.selected,'month')+field('新月份實際餘額','balance',0)+`<label><input type="checkbox" name="copy" checked> 複製房租、手機、分期（未付款）</label>`,v=>{if(!validMonth(v.month))return false;if(db.months[v.month]){alert('此月份已存在，請用頂端切換');return false}let n=blank(v.month);n.balance=num(v.balance);n.daily=x.daily;n.target=x.target;n.buffer=x.buffer;n.ratio=x.ratio;if(v.copy)n.bills=x.bills.filter(b=>/房租|手機|分期/.test(b.name)).map(b=>({...b,id:id(),date:copiedBillDate(v.month,b.date),status:'none'}));db.months[v.month]=n;db.selected=v.month})}
