@@ -1,0 +1,13 @@
+{
+  "name": "private-finance-planner",
+  "version": "1.0.0",
+  "description": "我的財務排班簿",
+  "scripts": {
+    "test": "playwright test && playwright test --config playwright.sync.config.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.0",
+    "wrangler": "^4.173.1"
+  },
+  "private": true
+}

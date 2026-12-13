@@ -1,0 +1,172 @@
+import { test, expect } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
+
+const month = '2032-01';
+const nav = (p, name) => p.locator('#nav').getByRole('button', { name, exact: true }).click();
+const act = (p, key) => p.locator('button[data-act="' + key + '"]').click();
+const field = (p, name) => p.locator('#editor [name="' + name + '"]');
+const save = p => p.locator('#editor button[type=submit]').click();
+async function balance(p, amount) {
+  await nav(p, '總覽');
+  await expect(p.locator('.metric').filter({ hasText: '目前實際餘額' })).toContainText('NT$' + amount);
+}
+test.beforeEach(async ({ page }) => {
+  page.on('pageerror', error => { throw error; });
+  await page.clock.setFixedTime(new Date('2032-01-01T01:00:00Z'));
+  await page.goto('/');
+});
+test('預約取消、登記收入、更正與重載', async ({ page: p }) => {
+  await act(p, 'balance');
+  await field(p, 'balance').fill('100');
+  await save(p);
+  await nav(p, '排班日曆');
+  const day = p.locator('.cal [data-day="2"]');
+  await day.click();
+  await field(p, 'status').selectOption('booked');
+  await field(p, 'expected').fill('30');
+  await save(p);
+  await act(p, 'copy');
+  await expect(p.locator('#copytext')).toHaveValue(/12-20（結束）/);
+  await act(p, 'close');
+  await day.click();
+  await field(p, 'status').selectOption('rest');
+  await save(p);
+  await expect(p.locator('.metric').filter({ hasText: '剩餘排班' })).toContainText('0 天');
+  await day.click();
+  await field(p, 'status').selectOption('done');
+  await field(p, 'actual').fill('20');
+  await save(p);
+  await day.click();
+  await field(p, 'actual').fill('25');
+  await field(p, 'addcash').check();
+  await save(p);
+  await p.reload();
+  await balance(p, '125');
+});
+test('帳單預留與付款、生活支出、債務與存款', async ({ page: p }) => {
+  await act(p, 'balance');
+  await field(p, 'balance').fill('100');
+  await save(p);
+  await nav(p, '帳單清單');
+  await act(p, 'addbill');
+  await field(p, 'name').fill('測試還款');
+  await field(p, 'amount').fill('30');
+  await save(p);
+  await p.locator('[data-bill]').selectOption('reserved');
+  await balance(p, '100');
+  await nav(p, '帳單清單');
+  await p.locator('[data-bill]').selectOption('paid');
+  await act(p, 'close');
+  await expect(p.locator('[data-bill]')).toHaveValue('reserved');
+  await p.locator('[data-bill]').selectOption('paid');
+  await save(p);
+  await balance(p, '70');
+  await nav(p, '生活預算');
+  await act(p, 'addexp');
+  await field(p, 'name').fill('測試支出');
+  await field(p, 'amount').fill('10');
+  await save(p);
+  await p.locator('[data-exp]').click();
+  await field(p, 'amount').fill('12');
+  await save(p);
+  await balance(p, '58');
+  await nav(p, '設定／備份');
+  for (const [name, value] of Object.entries({loanTarget: '200', loanSaved: '40', savings: '15'})) {
+    await p.locator('#settingsform [name="' + name + '"]').fill(value);
+  }
+  await p.getByRole('button', { name: '儲存設定' }).click();
+  await p.reload();
+  await nav(p, '設定／備份');
+  await expect(p.getByText('學貸準備進度 NT$40 / NT$200')).toBeVisible();
+  await expect(p.getByText('個人存款 NT$15')).toBeVisible();
+});
+test('休紅跨月、JSON 下載與匯入、手機版重載', async ({ page: p }) => {
+  await p.setViewportSize({width: 390, height: 844});
+  await nav(p, '排班日曆');
+  await act(p, 'period');
+  await field(p, 'start').fill('31');
+  await field(p, 'length').fill('2');
+  await save(p);
+  await expect(p.locator('.cal [data-day="31"]')).toContainText('休紅');
+  await p.locator('#month').fill('2032-02');
+  await expect(p.locator('.cal [data-day="1"]')).toContainText('休紅');
+  await nav(p, '設定／備份');
+  const pending = p.waitForEvent('download');
+  await act(p, 'export');
+  const backup = JSON.parse(await readFile(await (await pending).path(), 'utf8'));
+  expect(backup.version).toBe(1);
+  expect(backup.months[month].days[31].red).toBe(true);
+  const context = await p.context().browser().newContext();
+  try {
+    const q = await context.newPage();
+    await q.goto(p.url());
+    q.once('dialog', d => d.accept());
+    await q.locator('#importfile').setInputFiles({
+      name: 'synthetic.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(backup))
+    });
+    await expect(q.locator('#month')).toHaveValue('2032-02');
+    await q.reload();
+    await nav(q, '排班日曆');
+    await expect(q.locator('.cal [data-day="1"]')).toContainText('休紅');
+  } finally { await context.close(); }
+});
+test('新月份拒絕空白並將固定帳單到期日限制在月底', async ({ page: p }) => {
+  await nav(p, '帳單清單');
+  await act(p, 'addbill');
+  await field(p, 'name').fill('房租');
+  await field(p, 'date').fill('2032-01-31');
+  await save(p);
+  await nav(p, '設定／備份');
+  await act(p, 'newmonth');
+  await field(p, 'month').fill('');
+  await save(p);
+  await expect(p.locator('#editor')).toBeVisible();
+  await field(p, 'month').fill('2032-02');
+  await save(p);
+  await nav(p, '帳單清單');
+  await expect(p.getByText('2032-02-29')).toBeVisible();
+});
+test('MOZE CSV 預覽、金額與重複匯入防護', async ({ page: p }) => {
+  await nav(p, '設定／備份');
+  const csv = '\uFEFF帳戶,幣種,記錄類型,金額,手續費,折扣,名稱,日期\r\n' +
+    '測試,TWD,支出,-12.50,1,2,"標題, ""測試""",2031/12/31\r\n' +
+    '測試,TWD,轉出,-9,,,轉出,2032/01/01\r\n' +
+    '測試,TWD,支出,-15,,,未來,2032/02/01\r\n' +
+    '測試,USD,收入,20,,,外幣,2032/01/01\r\n';
+  const select = async () => {
+    await act(p, 'moze');
+    await p.locator('#mozefile').setInputFiles({ name: 'fixture.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
+  };
+  await select();
+  await expect(p.locator('#mozepreview')).toContainText('可匯入 3 筆 · 重複 0 筆 · 略過 1 筆');
+  await expect(p.locator('#mozepreview')).toContainText('標題, "測試"');
+  await expect(p.locator('#mozepreview')).toContainText('NT$11.5');
+  await expect(p.locator('#mozepreview')).toContainText('待付／未來支出');
+  await save(p);
+  await balance(p, '0');
+  await p.reload();
+  await nav(p, '設定／備份');
+  await select();
+  await expect(p.locator('#mozepreview')).toContainText('可匯入 0 筆 · 重複 3 筆 · 略過 1 筆');
+  await expect(p.getByRole('button', { name: '確認匯入' })).toBeDisabled();
+});
+test('跨月統計分開計算手動帳與 MOZE，並依月份篩選', async ({ page: p }) => {
+  await nav(p, '設定／備份');
+  await p.locator('[name=otherIncome]').fill('40');
+  await p.getByRole('button', { name: '儲存設定' }).click();
+  await act(p, 'moze');
+  const csv = '日期,記錄類型,金額,名稱\n2031/12/30,收入,24,測試收入\n2031/12/31,支出,-12,測試支出\n2031/12/31,退款,2,測試退款\n2031/12/31,轉入,9,測試轉帳\n2032/01/31,支出,-5,測試未來支出\n';
+  await p.locator('#mozefile').setInputFiles({ name: 'fixture.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
+  await expect(p.locator('#mozepreview')).toContainText('可匯入 5 筆');
+  await save(p);
+  await nav(p, '跨月統計');
+  const numbers = row => row.locator('td').allTextContents();
+  expect(await numbers(p.getByRole('row').filter({hasText:'2031-12'}))).toEqual(
+    ['NT$0','NT$0','NT$0','NT$0','NT$0','NT$0','NT$24','NT$10','NT$0']);
+  expect(await numbers(p.locator('tfoot tr'))).toEqual(
+    ['NT$0','NT$40','NT$0','NT$0','NT$0','NT$0','NT$24','NT$10','NT$5']);
+  await p.locator('#statsFrom').fill('2032-01');
+  await expect(p.getByRole('row').filter({hasText:'2031-12'})).toHaveCount(0);
+  await expect(p.locator('tfoot')).toContainText('NT$40');
+  await expect(p.locator('tfoot')).not.toContainText('NT$24');
+});
