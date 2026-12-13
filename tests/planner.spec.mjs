@@ -262,7 +262,7 @@ test('MOZE 主類別可加總，手填拆分取代同名類別且重載保留', 
   await expect(p.locator('#mozepreview')).toContainText('可匯入 2 筆');
   await save(p);
   await nav(p,'跨月統計');
-  await p.locator('details summary').click();
+  await p.locator('details summary').filter({hasText:'其他開銷'}).click();
   await expect(p.locator('details .item').filter({hasText:'購物'})).toContainText('NT$40');
   await p.getByRole('button',{name:'編輯支出分類',exact:true}).click();
   let lines = p.locator('#breakdownrows > div');
@@ -279,10 +279,10 @@ test('MOZE 主類別可加總，手填拆分取代同名類別且重載保留', 
   await save(p);
   await p.reload();
   await nav(p,'跨月統計');
-  await p.locator('details summary').click();
-  await expect(p.locator('details .item').filter({hasText:'固定開銷'})).toContainText('NT$15');
-  await expect(p.locator('details .item').filter({hasText:'其他開銷'})).toContainText('NT$25');
-  await expect(p.locator('details .item').filter({hasText:'借還款待還'})).toContainText('NT$60');
+  await p.locator('details summary').filter({hasText:'其他開銷'}).click();
+  await expect(p.locator('details summary').filter({hasText:'固定開銷已付'})).toContainText('NT$15');
+  await expect(p.locator('details summary').filter({hasText:'其他開銷'})).toContainText('NT$25');
+  await expect(p.locator('details summary').filter({hasText:'借還款待還'})).toContainText('NT$60');
 });
 
 test('無 MOZE 支出時自動帶入固定已付款，分類可直接調整', async ({page:p}) => {
@@ -294,12 +294,26 @@ test('無 MOZE 支出時自動帶入固定已付款，分類可直接調整', as
   await save(p);
   await nav(p,'跨月統計');
   await expect(p.getByRole('button',{name:'編輯支出分類',exact:true})).toBeVisible();
-  await p.locator('details summary').click();
-  await expect(p.locator('details .item').filter({hasText:'固定開銷'})).toContainText('NT$50');
+  await p.locator('details summary').filter({hasText:'固定開銷已付'}).click();
+  await expect(p.locator('details summary').filter({hasText:'固定開銷已付'})).toContainText('NT$50');
   await p.getByRole('button',{name:'調整',exact:true}).click();
   await expect(p.locator('#breakdownrows input[type=number]')).toHaveValue('50');
   await p.locator('#breakdownrows select').selectOption('其他開銷');
   await save(p);
-  await p.locator('details summary').click();
-  await expect(p.locator('details .item').filter({hasText:'其他開銷'})).toContainText('NT$50');
+  await p.locator('details summary').filter({hasText:'其他開銷'}).click();
+  await expect(p.locator('details summary').filter({hasText:'其他開銷'})).toContainText('NT$50');
+});
+
+test('待付分期與待還債務各自計入月統計', async ({page:p}) => {
+  await nav(p,'帳單清單');
+  for (const [name, amount, debt] of [['測試分期','25',false],['測試債務','50',true]]) {
+    await act(p,'addbill');
+    await field(p,'name').fill(name);
+    await field(p,'amount').fill(amount);
+    if (debt) await field(p,'isDebt').selectOption('yes');
+    await save(p);
+  }
+  await nav(p,'跨月統計');
+  await expect(p.locator('summary').filter({hasText:'固定開銷待付'})).toContainText('NT$25');
+  await expect(p.locator('summary').filter({hasText:'借還款待還'})).toContainText('NT$50');
 });
