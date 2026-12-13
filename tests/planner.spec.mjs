@@ -170,3 +170,50 @@ test('跨月統計分開計算手動帳與 MOZE，並依月份篩選', async ({ 
   await expect(p.locator('tfoot')).toContainText('NT$40');
   await expect(p.locator('tfoot')).not.toContainText('NT$24');
 });
+
+test('自動備份、另一裝置載入及保留衝突', async ({page, browser, baseURL}) => {
+  let remote = {revision:0,data:null};
+  let writes = 0;
+  const owner = 'owner@example.test';
+  const token = 'fixture.' + Buffer.from(JSON.stringify({email:owner})).toString('base64url') + '.fixture';
+  async function connect(context) {
+    await context.addInitScript(({token,owner}) => {
+      sessionStorage.setItem('finance-planner-google-token', token);
+      localStorage.setItem('finance-planner-v1-auto-account', owner);
+    }, {token,owner});
+    await context.route('**/api/sync', async route => {
+      const request = route.request();
+      if (request.method() === 'GET') return route.fulfill({json:remote});
+      const payload = request.postDataJSON();
+      if (payload.revision !== remote.revision) return route.fulfill({status:409,json:{}});
+      remote = {revision:remote.revision+1,data:payload.data};
+      writes++;
+      return route.fulfill({json:{revision:remote.revision}});
+    });
+  }
+  async function change(p,value) {
+    await act(p,'balance');
+    await field(p,'balance').fill(value);
+    await save(p);
+  }
+  await connect(page.context());
+  await page.reload();
+  await change(page,'64');
+  await expect.poll(() => writes).toBe(1);
+  const device = await browser.newContext();
+  try {
+    await connect(device);
+    const other = await device.newPage();
+    await other.goto(baseURL);
+    await balance(other,'64');
+    await change(page,'65');
+    await expect.poll(() => writes).toBe(2);
+    await change(other,'66');
+    await nav(other,'設定／備份');
+    await act(other,'sync');
+    await expect(other.locator('#autostatus')).toContainText('已暫停自動同步');
+    await act(other,'close');
+    await balance(other,'66');
+    expect(writes).toBe(2);
+  } finally { await device.close(); }
+});
